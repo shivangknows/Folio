@@ -1,15 +1,12 @@
- const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 
 const connectDB = async () => {
   try {
-    await mongoose.connect(process.env.MONGO_URI, {
-      family: 4,
-      ssl: true,
-    });
-    console.log("MongoDB Connected");
+    const conn = await mongoose.connect(process.env.MONGO_URI);
+    console.log(`MongoDB connected: ${conn.connection.host}`);
   } catch (error) {
-    console.error("Mongo Error:", error.message);
-    process.exit(1);
+    console.error(` MongoDB connection error: ${error.message}`);
+    process.exit(1); // kill the server if DB fails — no point running without it
   }
 };
 

@@ -1,8 +1,15 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
+const { register, login, getMe } = require("../controllers/authController");
+const { protect } = require("../middleware/auth");
 
-router.get('/test', (req, res) => {
-  res.json({ message: 'Auth route working' });
-});
+// POST /api/auth/register
+router.post("/register", register);
+
+// POST /api/auth/login
+router.post("/login", login);
+
+// GET /api/auth/me  — who am I?
+router.get("/me", protect, getMe);
 
 module.exports = router;

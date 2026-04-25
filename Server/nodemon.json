@@ -1,0 +1,4 @@
+{
+  "ignore": ["*.log", "node_modules", ".env"],
+  "delay": "500"
+}

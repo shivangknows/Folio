@@ -12,6 +12,7 @@ const generateToken = (id) => {
 // @access  Public
 const register = async (req, res) => {
   try {
+    console.log("REGISTER API CALLED:", req.body); 
     const { name, email, password } = req.body;
 
     // Basic validation
@@ -39,7 +40,7 @@ const register = async (req, res) => {
       token: generateToken(user._id),
     });
   } catch (error) {
-    console.error("Register error:", error.message);
+    console.error("Register error:", error);
     res.status(500).json({ message: "Server error during registration" });
   }
 };

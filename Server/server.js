@@ -19,13 +19,36 @@ const httpServer = http.createServer(app); // wrap express in http for Socket.IO
 // ── Socket.IO setup ──────────────────────────────────────────────────────────
 const io = new Server(httpServer, {
   cors: {
-    origin: process.env.CLIENT_URL || "http://localhost:3000",
+     origin: (origin, callback) => {
+      if (
+        !origin ||
+        origin.startsWith("http://localhost:") ||
+        origin.startsWith("http://127.0.0.1:")
+      ) {
+        callback(null, true);
+      } else {
+        callback("CORS not allowed");
+      }
+    },
     methods: ["GET", "POST"],
+    credentials: true
   },
 });
 
 // ── Middleware ────────────────────────────────────────────────────────────────
-app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:3000" }));
+app.use(cors({  origin: function (origin, callback) {
+    if (!origin) return callback(null, true);
+
+    if (
+      origin.startsWith("http://localhost:") ||
+      origin.startsWith("http://127.0.0.1:")
+    ) {
+      return callback(null, true);
+    }
+
+    return callback(new Error("Not allowed by CORS"));
+  }, credentials: true 
+}));
 app.use(express.json());
 
 // ── REST API Routes ───────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { GoogleLogin } from "@react-oauth/google";
 import api from '../socket/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -34,18 +35,6 @@ function FolioLogo({ size = 32 }) {
   );
 }
 
-// ── Google Icon ───────────────────────────────────────────────────────────────
-function GoogleIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18">
-      <path d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z" fill="#4285F4" />
-      <path d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 009 18z" fill="#34A853" />
-      <path d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957A8.996 8.996 0 000 9c0 1.452.348 2.827.957 4.039l3.007-2.332z" fill="#FBBC05" />
-      <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.443 2.038.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z" fill="#EA4335" />
-    </svg>
-  );
-}
-
 // ── Eye Icon (show/hide password) ─────────────────────────────────────────────
 function EyeIcon({ visible }) {
   return visible ? (
@@ -73,14 +62,13 @@ export default function LoginPage() {
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
-    if (error) setError(''); // clear error on type
+    if (error) setError('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    // Client-side validation
     if (!form.email.trim()) return setError('Please enter your email.');
     if (!form.password) return setError('Please enter your password.');
 
@@ -90,13 +78,31 @@ export default function LoginPage() {
         email: form.email,
         password: form.password,
       });
-      login(data.user, data.token); // store in AuthContext + localStorage
+      login(data.user, data.token);
       navigate('/dashboard');
     } catch (err) {
       setError(err.response?.data?.message || 'Invalid email or password. Please try again.');
     } finally {
       setLoading(false);
     }
+  };
+
+  // ── Google OAuth handlers ─────────────────────────────────────────────────
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setError('');
+    try {
+      const { data } = await api.post('/auth/google', {
+        credential: credentialResponse.credential,
+      });
+      login(data.user, data.token);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Google sign-in failed. Please try again.');
+    }
+  };
+
+  const handleGoogleError = () => {
+    setError('Google sign-in was cancelled or failed. Please try again.');
   };
 
   return (
@@ -130,15 +136,19 @@ export default function LoginPage() {
             </div>
           )}
 
-          {/* Google Sign-in */}
-          <button
-            type="button"
-            style={styles.googleBtn}
-            onClick={() => alert('Google SSO – connect your auth provider')}
-          >
-            <GoogleIcon />
-            Sign in with Google
-          </button>
+          {/* ── Google Sign-in — now actually wired up ── */}
+          <div style={styles.googleWrap}>
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              text="signin_with"
+              shape="rectangular"
+              theme="outline"
+              size="large"
+              width="360"
+              logo_alignment="center"
+            />
+          </div>
 
           {/* Divider */}
           <div style={styles.divider}>
@@ -252,7 +262,6 @@ export default function LoginPage() {
 }
 
 // ── Styles ────────────────────────────────────────────────────────────────────
-// Matches the design system from DESIGN.md and RegisterPage.jsx exactly.
 const styles = {
   page: {
     minHeight: '100vh',
@@ -264,7 +273,6 @@ const styles = {
     position: 'relative',
     overflow: 'hidden',
   },
-  // Header
   header: {
     position: 'fixed',
     top: 0, left: 0, right: 0,
@@ -296,7 +304,6 @@ const styles = {
     textDecoration: 'none',
     letterSpacing: '0.02em',
   },
-  // Main
   main: {
     flexGrow: 1,
     display: 'flex',
@@ -307,7 +314,6 @@ const styles = {
     paddingLeft: '16px',
     paddingRight: '16px',
   },
-  // Card
   card: {
     width: '100%',
     maxWidth: '440px',
@@ -334,7 +340,6 @@ const styles = {
     margin: 0,
     lineHeight: 1.5,
   },
-  // Error
   errorBanner: {
     marginBottom: '20px',
     padding: '12px 16px',
@@ -347,27 +352,12 @@ const styles = {
     color: '#93000a',
     fontWeight: 500,
   },
-  // Google Button
-  googleBtn: {
-    width: '100%',
-    padding: '12px 16px',
+  // Google button wrapper — centers the GoogleLogin component
+  googleWrap: {
     display: 'flex',
-    alignItems: 'center',
     justifyContent: 'center',
-    gap: '12px',
-    fontSize: '13px',
-    fontWeight: 500,
-    color: '#434655',
-    backgroundColor: '#ffffff',
-    border: '1px solid #c3c6d7',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    transition: 'background-color 0.15s',
-    fontFamily: 'Inter, sans-serif',
-    letterSpacing: '0.02em',
     marginBottom: '4px',
   },
-  // Divider
   divider: {
     display: 'flex',
     alignItems: 'center',
@@ -387,7 +377,6 @@ const styles = {
     letterSpacing: '0.08em',
     flexShrink: 0,
   },
-  // Form
   form: {
     display: 'flex',
     flexDirection: 'column',
@@ -461,7 +450,6 @@ const styles = {
     alignItems: 'center',
     padding: '4px',
   },
-  // Remember me
   checkboxRow: {
     display: 'flex',
     alignItems: 'center',
@@ -482,7 +470,6 @@ const styles = {
     color: '#434655',
     lineHeight: 1.5,
   },
-  // Primary Button
   primaryBtn: {
     width: '100%',
     padding: '14px',
@@ -502,7 +489,6 @@ const styles = {
     backgroundColor: '#6b93d6',
     cursor: 'not-allowed',
   },
-  // Spinner
   spinner: {
     display: 'inline-block',
     width: '14px',
@@ -512,7 +498,6 @@ const styles = {
     borderRadius: '50%',
     animation: 'spin 0.65s linear infinite',
   },
-  // Register prompt
   registerPrompt: {
     textAlign: 'center',
     fontSize: '13px',
@@ -525,7 +510,6 @@ const styles = {
     fontWeight: 500,
     textDecoration: 'none',
   },
-  // Decorative blobs
   blobBottomLeft: {
     position: 'fixed',
     bottom: '-128px',
@@ -550,7 +534,6 @@ const styles = {
     pointerEvents: 'none',
     zIndex: -1,
   },
-  // Footer
   footer: {
     padding: '32px',
     borderTop: '1px solid #e5e7eb',
